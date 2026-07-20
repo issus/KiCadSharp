@@ -339,6 +339,16 @@ public sealed class KiCadPcb : IPcbDocument
     /// </summary>
     public bool RemoveNet(int number) => _nets.RemoveAll(n => n.Number == number) > 0;
 
+    /// <summary>
+    /// Stitches the board's <c>Edge.Cuts</c> geometry into a physical board outline: an outer
+    /// boundary ring plus any interior cutouts, with arcs, circles, and curves tessellated to chords.
+    /// Falls back to the geometry bounding rectangle when no closed edge loop can be formed.
+    /// </summary>
+    /// <param name="chordToleranceMm">Maximum chord deviation when tessellating curved edges, in millimetres.</param>
+    /// <returns>The stitched outline (never null; check <see cref="KiCadBoardOutline.IsEmpty"/>).</returns>
+    public KiCadBoardOutline GetBoardOutline(double chordToleranceMm = 0.05)
+        => KiCadBoardOutline.Build(this, chordToleranceMm);
+
     /// <inheritdoc />
     public async ValueTask SaveAsync(string path, SaveOptions? options = null, CancellationToken ct = default)
     {
