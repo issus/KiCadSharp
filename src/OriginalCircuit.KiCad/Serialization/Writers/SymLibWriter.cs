@@ -36,6 +36,13 @@ public static class SymLibWriter
         await SExpressionWriter.WriteAsync(expr, stream, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Serializes a symbol library to its <c>.kicad_sym</c> S-expression text without touching the file system.
+    /// </summary>
+    /// <param name="lib">The symbol library to serialize.</param>
+    /// <returns>The formatted S-expression text.</returns>
+    public static string WriteToString(KiCadSymLib lib) => SExpressionWriter.WriteDocument(Build(lib));
+
     private static SExpr Build(KiCadSymLib lib)
     {
         var b = new SExpressionBuilder("kicad_symbol_lib")

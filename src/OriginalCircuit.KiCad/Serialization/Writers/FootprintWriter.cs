@@ -37,6 +37,13 @@ public static class FootprintWriter
         await SExpressionWriter.WriteAsync(expr, stream, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Serializes a footprint to its <c>.kicad_mod</c> S-expression text without touching the file system.
+    /// </summary>
+    /// <param name="component">The footprint component to serialize.</param>
+    /// <returns>The formatted S-expression text.</returns>
+    public static string WriteToString(KiCadPcbComponent component) => SExpressionWriter.WriteDocument(BuildFootprint(component));
+
     internal static SExpr BuildFootprint(KiCadPcbComponent component)
     {
         var b = new SExpressionBuilder(component.RootToken).AddValue(component.Name);

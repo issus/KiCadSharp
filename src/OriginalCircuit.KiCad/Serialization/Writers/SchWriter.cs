@@ -37,6 +37,13 @@ public static class SchWriter
         await SExpressionWriter.WriteAsync(expr, stream, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Serializes a schematic to its <c>.kicad_sch</c> S-expression text without touching the file system.
+    /// </summary>
+    /// <param name="sch">The schematic to serialize.</param>
+    /// <returns>The formatted S-expression text.</returns>
+    public static string WriteToString(KiCadSch sch) => SExpressionWriter.WriteDocument(Build(sch));
+
     private static SExpr Build(KiCadSch sch)
     {
         var b = new SExpressionBuilder("kicad_sch")

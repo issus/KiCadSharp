@@ -9,6 +9,10 @@ namespace OriginalCircuit.KiCad.SExpression;
 /// </summary>
 public static class SExpressionWriter
 {
+    // KiCad files are UTF-8 without a byte-order mark. Encoding.UTF8 would emit a BOM,
+    // which no native KiCad file carries and which breaks byte/text-identity comparisons.
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
     /// <summary>
     /// Writes an S-expression tree to a file.
     /// </summary>
@@ -31,12 +35,11 @@ public static class SExpressionWriter
     {
         // Note: entire tree is materialized as a string before streaming.
         // For very large files (50MB+), consider implementing a node-by-node streaming writer.
-        var text = Write(expr);
-        var writer = new StreamWriter(stream, Encoding.UTF8, 65536, leaveOpen: true);
+        var text = WriteDocument(expr);
+        var writer = new StreamWriter(stream, Utf8NoBom, 65536, leaveOpen: true);
         await using (writer.ConfigureAwait(false))
         {
             await writer.WriteAsync(text.AsMemory(), ct).ConfigureAwait(false);
-            await writer.WriteAsync("\n".AsMemory(), ct).ConfigureAwait(false);
             await writer.FlushAsync(ct).ConfigureAwait(false);
         }
     }
@@ -45,13 +48,21 @@ public static class SExpressionWriter
     /// Writes an S-expression tree to a string with proper formatting.
     /// </summary>
     /// <param name="expr">The root S-expression to write.</param>
-    /// <returns>The formatted S-expression string.</returns>
+    /// <returns>The formatted S-expression string (no trailing newline).</returns>
     public static string Write(SExpression expr)
     {
         var sb = new StringBuilder(4096);
         WriteNodeIterative(sb, expr);
         return sb.ToString();
     }
+
+    /// <summary>
+    /// Renders a full document exactly as it is written to a file or stream: the formatted
+    /// S-expression text followed by the single trailing newline KiCad emits, with no BOM.
+    /// </summary>
+    /// <param name="expr">The root S-expression to write.</param>
+    /// <returns>The complete document text.</returns>
+    public static string WriteDocument(SExpression expr) => Write(expr) + "\n";
 
     /// <summary>
     /// Default indentation width in spaces per nesting level.

@@ -37,6 +37,13 @@ public static class PcbWriter
         await SExpressionWriter.WriteAsync(expr, stream, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Serializes a PCB document to its <c>.kicad_pcb</c> S-expression text without touching the file system.
+    /// </summary>
+    /// <param name="pcb">The PCB document to serialize.</param>
+    /// <returns>The formatted S-expression text.</returns>
+    public static string WriteToString(KiCadPcb pcb) => SExpressionWriter.WriteDocument(Build(pcb));
+
     private static SExpr Build(KiCadPcb pcb)
     {
         var b = new SExpressionBuilder("kicad_pcb")
