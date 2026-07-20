@@ -41,6 +41,15 @@ public sealed class KiCadPcbComponent : IPcbComponent
     public string Name { get; set; } = "";
 
     /// <summary>
+    /// Begins fluently authoring a new footprint with the given name. Chain the
+    /// <c>With*</c>/<c>Add*</c> calls and finish with <see cref="Authoring.KiCadFootprintBuilder.Build"/>
+    /// (or assign the builder directly — it converts implicitly).
+    /// </summary>
+    /// <param name="name">The footprint name.</param>
+    /// <returns>A fluent footprint builder.</returns>
+    public static Authoring.KiCadFootprintBuilder Create(string name) => new(name);
+
+    /// <summary>
     /// Gets or sets the root S-expression token name for round-trip fidelity.
     /// Legacy KiCad 5 files use "module"; KiCad 6+ uses "footprint".
     /// </summary>
