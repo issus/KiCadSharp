@@ -2,6 +2,7 @@ using OriginalCircuit.Eda.Enums;
 using OriginalCircuit.Eda.Models.Pcb;
 using OriginalCircuit.Eda.Primitives;
 using OriginalCircuit.Eda.Rendering;
+using OriginalCircuit.KiCad.Geometry;
 using OriginalCircuit.KiCad.Models.Pcb;
 
 namespace OriginalCircuit.KiCad.Rendering;
@@ -295,5 +296,204 @@ public sealed class KiCadPcbRenderer
 
         // Regions are filled copper zones
         ctx.FillPolygon(xs, ys, color);
+    }
+
+    /// <summary>
+    /// Renders a whole board: the stitched substrate, every board-level collection (zones, graphics,
+    /// tracks, arcs, vias, texts) layer-sorted by draw priority, each placed footprint, and finally the
+    /// Edge.Cuts outline on top.
+    /// </summary>
+    /// <param name="board">The board to render.</param>
+    /// <param name="ctx">The render context to draw on.</param>
+    /// <param name="settings">Board render options (substrate, edge, layer filter); defaults when null.</param>
+    public void RenderDocument(KiCadPcb board, IRenderContext ctx, KiCadPcbRenderSettings? settings = null)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(ctx);
+        settings ??= new KiCadPcbRenderSettings();
+
+        var outline = board.GetBoardOutline(settings.OutlineChordToleranceMm);
+
+        // 1. Substrate: fill the outer ring, then punch cutouts back to the canvas colour.
+        if (settings.DrawSubstrate && !outline.IsEmpty)
+        {
+            FillRing(outline.Outer, settings.SubstrateColor, ctx);
+            foreach (var hole in outline.Holes)
+                FillRing(hole, settings.CutoutColor, ctx);
+        }
+
+        // 2. Board-level primitives, layer-sorted (lower priority drawn first).
+        var items = new List<(int Priority, Action Draw)>();
+
+        foreach (var zone in board.Zones)
+            foreach (var fill in zone.FilledPolygons)
+            {
+                if (!settings.ShowLayer(fill.LayerName) || fill.Points.Count < 3)
+                    continue;
+                var f = fill;
+                items.Add((KiCadLayerColors.GetPriority(f.LayerName), () => FillRing(f.Points, KiCadLayerColors.GetColor(f.LayerName), ctx)));
+            }
+
+        AddGraphics(board.GraphicLines, items, settings, ctx);
+        AddGraphics(board.GraphicArcs, items, settings, ctx);
+        AddGraphics(board.GraphicCircles, items, settings, ctx);
+        AddGraphics(board.GraphicRects, items, settings, ctx);
+        AddGraphics(board.GraphicPolys, items, settings, ctx);
+
+        foreach (var track in board.Tracks)
+        {
+            var t = track;
+            var layer = t is KiCadPcbTrack kt ? kt.LayerName : null;
+            if (!settings.ShowLayer(layer)) continue;
+            items.Add((KiCadLayerColors.GetPriority(layer), () => RenderTrack(t, ctx)));
+        }
+
+        foreach (var arc in board.Arcs)
+        {
+            var a = arc;
+            var layer = a is KiCadPcbArc ka ? ka.LayerName : null;
+            if (!settings.ShowLayer(layer)) continue;
+            items.Add((KiCadLayerColors.GetPriority(layer), () => RenderArc(a, ctx)));
+        }
+
+        foreach (var text in board.Texts)
+        {
+            var t = text;
+            var layer = t is KiCadPcbText kt ? kt.LayerName : null;
+            if (!settings.ShowLayer(layer)) continue;
+            items.Add((KiCadLayerColors.GetPriority(layer), () => RenderText(t, ctx)));
+        }
+
+        items.Sort((x, y) => x.Priority.CompareTo(y.Priority));
+        foreach (var (_, draw) in items)
+            draw();
+
+        // 3. Footprints (each renders its own primitives layer-sorted), over the board copper.
+        foreach (var component in board.Components.OfType<KiCadPcbComponent>())
+            Render(component, ctx);
+
+        // 4. Edge.Cuts outline, crisp, on top.
+        if (settings.DrawEdgeOutline && !outline.IsEmpty)
+        {
+            DrawRing(outline.Outer, settings.EdgeColor, ctx);
+            foreach (var hole in outline.Holes)
+                DrawRing(hole, settings.EdgeColor, ctx);
+        }
+    }
+
+    /// <summary>
+    /// Computes the world-space bounding rectangle of the board's drawable geometry, for auto-zoom.
+    /// Prefers the stitched outline; falls back to tracks/vias/footprint origins.
+    /// </summary>
+    public static CoordRect ComputeBounds(KiCadPcb board)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        var outline = board.GetBoardOutline();
+        if (!outline.IsEmpty)
+            return RectFromPoints(outline.Outer);
+
+        var pts = new List<CoordPoint>();
+        foreach (var t in board.Tracks) { pts.Add(t.Start); pts.Add(t.End); }
+        foreach (var v in board.Vias) pts.Add(v.Location);
+        foreach (var c in board.Components.OfType<KiCadPcbComponent>()) pts.Add(c.Location);
+        foreach (var g in board.GraphicLines) { pts.Add(g.Start); pts.Add(g.End); }
+        return RectFromPoints(pts);
+    }
+
+    private void AddGraphics(IEnumerable<KiCadPcbGraphic> graphics, List<(int, Action)> items, KiCadPcbRenderSettings settings, IRenderContext ctx)
+    {
+        foreach (var graphic in graphics)
+        {
+            if (!settings.ShowLayer(graphic.LayerName))
+                continue;
+            var g = graphic;
+            items.Add((KiCadLayerColors.GetPriority(g.LayerName), () => RenderGraphic(g, ctx)));
+        }
+    }
+
+    private void RenderGraphic(KiCadPcbGraphic graphic, IRenderContext ctx)
+    {
+        var color = KiCadLayerColors.GetColor(graphic.LayerName);
+        var width = Math.Max(MinLineWidth, _transform.ScaleValue(graphic.StrokeWidth));
+        bool filled = graphic.FillType != SchFillType.None;
+
+        switch (graphic)
+        {
+            case KiCadPcbGraphicLine line:
+            {
+                var (x1, y1) = _transform.WorldToScreen(line.Start);
+                var (x2, y2) = _transform.WorldToScreen(line.End);
+                ctx.DrawLine(x1, y1, x2, y2, color, width);
+                break;
+            }
+            case KiCadPcbGraphicArc arc:
+                DrawPolyPath(EdgeTessellation.TessellateArc(arc.Start, arc.Mid, arc.End, 0.05), color, width, ctx);
+                break;
+            case KiCadPcbGraphicCircle circle:
+            {
+                var (cx, cy) = _transform.WorldToScreen(circle.Center);
+                var r = _transform.ScaleValue(Coord.FromMm(EdgeTessellation.MmDistance(circle.Center, circle.End)));
+                if (filled) ctx.FillEllipse(cx, cy, r, r, color);
+                else ctx.DrawEllipse(cx, cy, r, r, color, width);
+                break;
+            }
+            case KiCadPcbGraphicRect rect:
+            {
+                var pts = new[] { rect.Start, new CoordPoint(rect.End.X, rect.Start.Y), rect.End, new CoordPoint(rect.Start.X, rect.End.Y) };
+                if (filled) FillRing(pts, color, ctx);
+                else DrawRing(pts, color, ctx, width);
+                break;
+            }
+            case KiCadPcbGraphicPoly poly:
+                if (filled) FillRing(poly.Points, color, ctx);
+                else DrawRing(poly.Points, color, ctx, width);
+                break;
+        }
+    }
+
+    private void DrawPolyPath(IReadOnlyList<CoordPoint> pts, uint color, double width, IRenderContext ctx)
+    {
+        for (int i = 0; i + 1 < pts.Count; i++)
+        {
+            var (x1, y1) = _transform.WorldToScreen(pts[i]);
+            var (x2, y2) = _transform.WorldToScreen(pts[i + 1]);
+            ctx.DrawLine(x1, y1, x2, y2, color, width);
+        }
+    }
+
+    private void FillRing(IReadOnlyList<CoordPoint> ring, uint color, IRenderContext ctx)
+    {
+        if (ring.Count < 3)
+            return;
+        var xs = new double[ring.Count];
+        var ys = new double[ring.Count];
+        for (int i = 0; i < ring.Count; i++)
+            (xs[i], ys[i]) = _transform.WorldToScreen(ring[i]);
+        ctx.FillPolygon(xs, ys, color);
+    }
+
+    private void DrawRing(IReadOnlyList<CoordPoint> ring, uint color, IRenderContext ctx, double width = MinLineWidth)
+    {
+        for (int i = 0; i < ring.Count; i++)
+        {
+            var (x1, y1) = _transform.WorldToScreen(ring[i]);
+            var (x2, y2) = _transform.WorldToScreen(ring[(i + 1) % ring.Count]);
+            ctx.DrawLine(x1, y1, x2, y2, color, width);
+        }
+    }
+
+    private static CoordRect RectFromPoints(IReadOnlyList<CoordPoint> points)
+    {
+        if (points.Count == 0)
+            return new CoordRect(new CoordPoint(Coord.Zero, Coord.Zero), new CoordPoint(Coord.FromMm(1), Coord.FromMm(1)));
+        Coord minX = points[0].X, minY = points[0].Y, maxX = points[0].X, maxY = points[0].Y;
+        foreach (var p in points)
+        {
+            if (p.X < minX) minX = p.X;
+            if (p.Y < minY) minY = p.Y;
+            if (p.X > maxX) maxX = p.X;
+            if (p.Y > maxY) maxY = p.Y;
+        }
+        return new CoordRect(new CoordPoint(minX, minY), new CoordPoint(maxX, maxY));
     }
 }

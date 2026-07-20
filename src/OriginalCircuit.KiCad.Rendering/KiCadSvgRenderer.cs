@@ -48,4 +48,54 @@ public sealed class KiCadSvgRenderer : SvgRendererBase, ISchLibRenderer, IPcbLib
     {
         return RenderAsync(component, output, options, ct);
     }
+
+    /// <summary>
+    /// Renders a whole board to an SVG stream (auto-zoomed to the board outline unless
+    /// <see cref="RenderOptions.AutoZoom"/> is disabled).
+    /// </summary>
+    public ValueTask RenderBoardAsync(
+        KiCadPcb board,
+        Stream output,
+        RenderOptions? options = null,
+        KiCadPcbRenderSettings? boardSettings = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(output);
+        options ??= new RenderOptions();
+
+        var width = (double)options.Width;
+        var height = (double)options.Height;
+
+        var context = new SvgRenderContext(width, height);
+        context.Clear(ColorHelper.EdaColorToArgb(options.BackgroundColor));
+
+        var transform = new CoordTransform
+        {
+            ScreenWidth = width,
+            ScreenHeight = height,
+            Scale = options.Scale,
+        };
+        if (options.AutoZoom)
+            transform.AutoZoom(KiCadPcbRenderer.ComputeBounds(board));
+
+        var renderer = new KiCadPcbRenderer(transform, ColorHelper.EdaColorToArgb(options.BackgroundColor));
+        renderer.RenderDocument(board, context, boardSettings);
+
+        context.WriteTo(output);
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Renders a whole board to an SVG file.</summary>
+    public async ValueTask RenderBoardAsync(
+        KiCadPcb board,
+        string path,
+        RenderOptions? options = null,
+        KiCadPcbRenderSettings? boardSettings = null,
+        CancellationToken ct = default)
+    {
+        await using var stream = new FileStream(
+            path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+        await RenderBoardAsync(board, stream, options, boardSettings, ct).ConfigureAwait(false);
+    }
 }

@@ -9,7 +9,7 @@ namespace OriginalCircuit.KiCad.Geometry;
 /// grid from overflowing; the caller-supplied endpoints are preserved exactly so chained segments
 /// still meet at shared vertices.
 /// </summary>
-internal static class EdgeTessellation
+public static class EdgeTessellation
 {
     private const double TwoPi = 2.0 * Math.PI;
 
@@ -17,7 +17,7 @@ internal static class EdgeTessellation
     /// Straight-line distance between two points in millimetres. (Note: <see cref="CoordPoint.DistanceTo"/>
     /// returns mils, so this helper is used wherever millimetre distances are needed.)
     /// </summary>
-    internal static double MmDistance(CoordPoint a, CoordPoint b)
+    public static double MmDistance(CoordPoint a, CoordPoint b)
     {
         double dx = a.X.ToMm() - b.X.ToMm();
         double dy = a.Y.ToMm() - b.Y.ToMm();
