@@ -16,6 +16,17 @@
     <Version>1.0.0-alpha.1</Version>
   </PropertyGroup>
 
+  <!-- Dependency vulnerability auditing: surface advisories on direct and transitive
+       packages, and fail the build on any known one. TreatWarningsAsErrors already promotes
+       all warnings; the explicit NU190x list documents intent and survives any future
+       narrowing of that flag. -->
+  <PropertyGroup>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+
   <!-- Deterministic builds -->
   <PropertyGroup>
     <Deterministic>true</Deterministic>

@@ -34,6 +34,12 @@ jobs:
       - name: Test
         run: dotnet test OriginalCircuit.KiCad.sln -c Release --no-build --logger "trx;LogFileName=test-results.trx" --collect:"XPlat Code Coverage"
 
+      - name: Smoke-test examples
+        run: |
+          dotnet run --project examples/LoadFiles -c Release --no-build
+          dotnet run --project examples/CreateFiles -c Release --no-build
+          dotnet run --project examples/ModifyFiles -c Release --no-build
+
       - name: Upload test results
         uses: actions/upload-artifact@v4
         if: always()
