@@ -56,4 +56,22 @@
     <None Include="$(MSBuildThisFileDirectory)assets\icon.png" Pack="true" PackagePath="\" />
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Condition="Exists('$(MSBuildThisFileDirectory)README.md')" />
   </ItemGroup>
+
+  <!--
+    Packable projects reference the shared OriginalCircuit.Eda.* (and, for the glTF renderer, the
+    OriginalCircuit.Mech.*) projects via ProjectReference. Those are not yet published as standalone
+    NuGet packages, so bundle their built assemblies directly into our lib/ folder instead of emitting
+    unresolvable package dependencies. Same-version duplicates across our packages resolve harmlessly.
+    Inert for non-pack builds. Mirrors AltiumSharp's target.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' != 'false' and '$(DevelopmentDependency)' != 'true'">
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);_IncludeSharedEdaAssemblies</TargetsForTfmSpecificBuildOutput>
+  </PropertyGroup>
+
+  <Target Name="_IncludeSharedEdaAssemblies" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths)"
+                            Condition="'%(Extension)' == '.dll' and ($([System.String]::Copy('%(Filename)').StartsWith('OriginalCircuit.Eda.')) or $([System.String]::Copy('%(Filename)').StartsWith('OriginalCircuit.Mech.')))" />
+    </ItemGroup>
+  </Target>
 </Project>
