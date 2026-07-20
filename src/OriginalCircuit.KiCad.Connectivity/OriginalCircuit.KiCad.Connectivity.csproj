@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>OriginalCircuit.KiCad.Connectivity</PackageId>
+    <Description>Netlist, connectivity, and BOM extraction for KiCad schematics and boards</Description>
+    <PackageTags>kicad;netlist;bom;connectivity;eda;pcb;schematic</PackageTags>
+    <IsPackable>true</IsPackable>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OriginalCircuit.KiCad\OriginalCircuit.KiCad.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OriginalCircuit.KiCad.Tests" />
+  </ItemGroup>
+</Project>
