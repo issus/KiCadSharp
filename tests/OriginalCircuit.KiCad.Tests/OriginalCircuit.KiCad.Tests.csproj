@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\src\OriginalCircuit.KiCad\OriginalCircuit.KiCad.csproj" />
     <ProjectReference Include="..\..\src\OriginalCircuit.KiCad.Rendering\OriginalCircuit.KiCad.Rendering.csproj" />
     <ProjectReference Include="..\..\src\OriginalCircuit.KiCad.Connectivity\OriginalCircuit.KiCad.Connectivity.csproj" />
+    <ProjectReference Include="..\..\src\OriginalCircuit.KiCad.Rendering.Gltf\OriginalCircuit.KiCad.Rendering.Gltf.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="TestData\**\*" CopyToOutputDirectory="PreserveNewest" />

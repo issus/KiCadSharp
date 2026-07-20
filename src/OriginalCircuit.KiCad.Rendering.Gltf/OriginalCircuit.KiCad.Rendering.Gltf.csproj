@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>OriginalCircuit.KiCad.Rendering.Gltf</PackageId>
+    <Description>Export KiCad boards to glTF/GLB 3D models (substrate + copper extrusions)</Description>
+    <PackageTags>kicad;gltf;glb;3d;pcb;eda</PackageTags>
+    <IsPackable>true</IsPackable>
+    <!-- Mech tessellation is not verified trim/AOT-safe, so this project stays out of the
+         AOT/trim-clean core (OriginalCircuit.KiCad). -->
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OriginalCircuit.KiCad\OriginalCircuit.KiCad.csproj" />
+    <ProjectReference Include="..\..\shared\OriginalCircuit.Mech.GLTF\src\OriginalCircuit.Mech.GLTF.Step\OriginalCircuit.Mech.GLTF.Step.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OriginalCircuit.KiCad.Tests" />
+  </ItemGroup>
+</Project>
