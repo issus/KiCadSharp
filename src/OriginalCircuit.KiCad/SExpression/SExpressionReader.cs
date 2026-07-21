@@ -121,11 +121,8 @@ public static class SExpressionReader
     ];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static SExprNumber CreateNumber(double value, byte[] data, int start, int length)
-    {
-        var originalText = Encoding.UTF8.GetString(data, start, length);
-        return new SExprNumber(value) { OriginalText = originalText };
-    }
+    private static SExprNumber CreateNumber(double value)
+        => new(value);
 
     /// <summary>
     /// Returns a cached SExprSymbol if the value matches a known interned string.
@@ -391,7 +388,7 @@ public static class SExpressionReader
 
         // Try fast double parse first
         if (TryParseFastDouble(data, start, length, out var number))
-            return CreateNumber(number, data, start, length);
+            return CreateNumber(number);
 
         // It's a symbol
         var symbolStr = InternToken(data, start, length);

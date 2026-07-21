@@ -199,94 +199,61 @@ public class SExpressionFormatTests
         text.Should().Contain("(layers \"F.Cu\" \"B.Cu\")");
     }
 
-    // ── S-01: OriginalText preserves trailing zeros ─────────────────
+    // ── S-01: Numbers are re-serialized canonically (KiCad-style), NOT replayed ──
+    // The parser keeps only the numeric value; the writer reproduces KiCad's own formatting,
+    // so non-canonical input formatting (trailing zeros, scientific notation) is normalized.
 
     [Fact]
-    public void OriginalText_TrailingZeros_PreservedThroughRoundTrip()
+    public void Number_TrailingZeros_CanonicalizedOnWrite()
     {
-        var input = "(width 1.500)";
-        var expr = SExpressionReader.Read(input);
-
+        var expr = SExpressionReader.Read("(width 1.500)");
         var num = expr.Values[0].Should().BeOfType<SExprNumber>().Subject;
         num.Value.Should().Be(1.5);
-        num.OriginalText.Should().Be("1.500");
-        num.ToSExpression().Should().Be("1.500");
-
-        var output = SExpressionWriter.Write(expr);
-        output.Should().Be(input);
+        num.ToSExpression().Should().Be("1.5");
+        SExpressionWriter.Write(expr).Should().Be("(width 1.5)");
     }
 
     [Fact]
-    public void OriginalText_IntegerWithDecimalPoint_PreservedThroughRoundTrip()
+    public void Number_IntegerWithDecimalPoint_CanonicalizedOnWrite()
     {
-        var input = "(size 2.0)";
-        var expr = SExpressionReader.Read(input);
-
-        var num = expr.Values[0].Should().BeOfType<SExprNumber>().Subject;
-        num.Value.Should().Be(2.0);
-        num.OriginalText.Should().Be("2.0");
-        num.ToSExpression().Should().Be("2.0");
-
-        var output = SExpressionWriter.Write(expr);
-        output.Should().Be(input);
+        var expr = SExpressionReader.Read("(size 2.0)");
+        expr.Values[0].Should().BeOfType<SExprNumber>().Which.Value.Should().Be(2.0);
+        SExpressionWriter.Write(expr).Should().Be("(size 2)");
     }
 
     [Fact]
-    public void OriginalText_PlainInteger_PreservedThroughRoundTrip()
+    public void Number_PlainInteger_RoundTripsUnchanged()
     {
-        var input = "(version 20231120)";
-        var expr = SExpressionReader.Read(input);
-
-        var num = expr.Values[0].Should().BeOfType<SExprNumber>().Subject;
-        num.Value.Should().Be(20231120);
-        num.OriginalText.Should().Be("20231120");
-
-        var output = SExpressionWriter.Write(expr);
-        output.Should().Be(input);
+        var expr = SExpressionReader.Read("(version 20231120)");
+        expr.Values[0].Should().BeOfType<SExprNumber>().Which.Value.Should().Be(20231120);
+        SExpressionWriter.Write(expr).Should().Be("(version 20231120)");
     }
 
     [Fact]
-    public void OriginalText_NegativeNumber_PreservedThroughRoundTrip()
+    public void Number_Negative_CanonicalizedOnWrite()
     {
-        var input = "(offset -1.270)";
-        var expr = SExpressionReader.Read(input);
-
-        var num = expr.Values[0].Should().BeOfType<SExprNumber>().Subject;
-        num.Value.Should().Be(-1.27);
-        num.OriginalText.Should().Be("-1.270");
-
-        var output = SExpressionWriter.Write(expr);
-        output.Should().Be(input);
+        var expr = SExpressionReader.Read("(offset -1.270)");
+        expr.Values[0].Should().BeOfType<SExprNumber>().Which.Value.Should().Be(-1.27);
+        SExpressionWriter.Write(expr).Should().Be("(offset -1.27)");
     }
 
-    // ── S-03: Scientific notation preservation ──────────────────────
+    // ── S-03: Scientific notation is parsed and re-emitted in KiCad's fixed form ──
 
     [Fact]
-    public void OriginalText_ScientificNotation_PreservedThroughRoundTrip()
+    public void Number_ScientificNotation_EmittedAsFixed()
     {
-        var input = "(value 1.5E-7)";
-        var expr = SExpressionReader.Read(input);
-
-        var num = expr.Values[0].Should().BeOfType<SExprNumber>().Subject;
-        num.Value.Should().BeApproximately(1.5e-7, 1e-15);
-        num.OriginalText.Should().Be("1.5E-7");
-
-        var output = SExpressionWriter.Write(expr);
-        output.Should().Be(input);
+        var expr = SExpressionReader.Read("(value 1.5E-7)");
+        expr.Values[0].Should().BeOfType<SExprNumber>().Which.Value.Should().BeApproximately(1.5e-7, 1e-15);
+        // KiCad formats tiny magnitudes with fixed notation, not exponential.
+        SExpressionWriter.Write(expr).Should().Be("(value 0.00000015)");
     }
 
     [Fact]
-    public void OriginalText_ScientificNotationLowercase_PreservedThroughRoundTrip()
+    public void Number_ScientificNotationLowercase_EmittedAsFixed()
     {
-        var input = "(value 2.0e-3)";
-        var expr = SExpressionReader.Read(input);
-
-        var num = expr.Values[0].Should().BeOfType<SExprNumber>().Subject;
-        num.Value.Should().BeApproximately(0.002, 1e-15);
-        num.OriginalText.Should().Be("2.0e-3");
-
-        var output = SExpressionWriter.Write(expr);
-        output.Should().Be(input);
+        var expr = SExpressionReader.Read("(value 2.0e-3)");
+        expr.Values[0].Should().BeOfType<SExprNumber>().Which.Value.Should().BeApproximately(0.002, 1e-15);
+        SExpressionWriter.Write(expr).Should().Be("(value 0.002)");
     }
 
     // ── S-05: WasCompact detection and preservation ─────────────────
@@ -400,19 +367,11 @@ public class SExpressionFormatTests
     // ── S-09: Coordinate precision (via OriginalText) ───────────────
 
     [Fact]
-    public void OriginalText_HighPrecisionCoordinate_PreservedThroughRoundTrip()
+    public void Number_HighPrecisionCoordinate_RoundedToTenSignificantDigits()
     {
-        var input = "(at 1.234567890123 4.567890123456)";
-        var expr = SExpressionReader.Read(input);
-
-        var x = expr.Values[0].Should().BeOfType<SExprNumber>().Subject;
-        x.OriginalText.Should().Be("1.234567890123");
-
-        var y = expr.Values[1].Should().BeOfType<SExprNumber>().Subject;
-        y.OriginalText.Should().Be("4.567890123456");
-
-        var output = SExpressionWriter.Write(expr);
-        output.Should().Be(input);
+        // KiCad keeps 10 significant digits; sub-nm input precision is normalized away.
+        var expr = SExpressionReader.Read("(at 1.234567890123 4.567890123456)");
+        SExpressionWriter.Write(expr).Should().Be("(at 1.23456789 4.567890123)");
     }
 
     // ── Full round-trip tests ───────────────────────────────────────
@@ -429,48 +388,29 @@ public class SExpressionFormatTests
     }
 
     [Fact]
-    public void RoundTrip_MixedCompactAndMultiline_BytePerfect()
+    public void RoundTrip_MixedCompactAndMultiline_CanonicalNumbers()
     {
-        var input = "(parent\n  (start 0 0)\n  (end 1.500 2.0)\n)";
-        var expr = SExpressionReader.Read(input);
-        var output = SExpressionWriter.Write(expr);
-
-        output.Should().Be(input);
+        // Structure/whitespace round-trips; numbers are canonicalized (1.500->1.5, 2.0->2).
+        var expr = SExpressionReader.Read("(parent\n  (start 0 0)\n  (end 1.500 2.0)\n)");
+        SExpressionWriter.Write(expr).Should().Be("(parent\n  (start 0 0)\n  (end 1.5 2)\n)");
     }
 
     [Fact]
-    public void RoundTrip_NumbersWithTrailingZeros_BytePerfect()
+    public void RoundTrip_NumbersWithTrailingZeros_Canonicalized()
     {
-        var input = "(stroke (width 0.2540) (type solid))";
-        var expr = SExpressionReader.Read(input);
-        var output = SExpressionWriter.Write(expr);
-
-        output.Should().Be(input);
+        var expr = SExpressionReader.Read("(stroke (width 0.2540) (type solid))");
+        SExpressionWriter.Write(expr).Should().Be("(stroke (width 0.254) (type solid))");
     }
 
 
-    // ── SExprNumber OriginalText property ───────────────────────────
+    // ── SExprNumber canonical formatting ────────────────────────────
 
     [Fact]
-    public void SExprNumber_WithoutOriginalText_UsesFormatNumber()
+    public void SExprNumber_SerializesCanonically()
     {
-        var num = new SExprNumber(1.5);
-        num.OriginalText.Should().BeNull();
-        num.ToSExpression().Should().Be("1.5");
-    }
-
-    [Fact]
-    public void SExprNumber_WithOriginalText_UsesOriginalText()
-    {
-        var num = new SExprNumber(1.5) { OriginalText = "1.500" };
-        num.ToSExpression().Should().Be("1.500");
-    }
-
-    [Fact]
-    public void SExprNumber_ToString_UsesOriginalText()
-    {
-        var num = new SExprNumber(1.5) { OriginalText = "1.500" };
-        num.ToString().Should().Be("1.500");
+        new SExprNumber(1.5).ToSExpression().Should().Be("1.5");
+        new SExprNumber(1.5).ToString().Should().Be("1.5");
+        new SExprNumber(2.0).ToSExpression().Should().Be("2");
     }
 
     // ── Coord snap-to-clean-value ─────────────────────────────────────
@@ -493,7 +433,7 @@ public class SExpressionFormatTests
     {
         var coord = Coord.FromMm(mmInput);
         var rounded = WriterHelper.ToRoundedMm(coord);
-        var formatted = WriterHelper.FormatMm(rounded);
-        formatted.Should().Be(expected, $"Coord.FromMm({mmInput}).ToRoundedMm() should snap to clean value");
+        var formatted = KiCadNumberFormatter.Format(rounded);
+        formatted.Should().Be(expected, $"Coord.FromMm({mmInput}) should snap to a clean value and format like KiCad");
     }
 }

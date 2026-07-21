@@ -25,25 +25,21 @@ internal static class WriterHelper
     /// </summary>
     private const double CoordQuantizationTolerance = 3e-6;
 
-    /// <summary>Format string for mm values.</summary>
-    private static readonly string MmFormat = $"0.######";
-
-    /// <summary>
-    /// Rounds a millimeter value to compensate for floating-point precision loss
-    /// in the Coord int-to-mm conversion. KiCad files use up to 6 decimal places.
-    /// </summary>
-    internal static double RoundMm(double mm) => Math.Round(mm, MmDecimalPlaces);
-
     /// <summary>
     /// Converts a Coord to mm, snapping to the simplest representation within
     /// the Coord quantization tolerance. This finds the number with the fewest
     /// decimal places that is within ~3e-6 mm of the true value, preventing
     /// artifacts like 0.999998 instead of 1.0 or 1.249997 instead of 1.25.
     /// </summary>
-    internal static double ToRoundedMm(this Coord c)
+    internal static double ToRoundedMm(this Coord c) => SnapMm(c.ToMm());
+
+    /// <summary>
+    /// Snaps a millimetre value to the number with the fewest decimal places that is within the
+    /// Coord quantization tolerance, undoing the fixed-point round-trip error (e.g. 0.999998 → 1.0,
+    /// 1.649999 → 1.65) so output matches the clean value KiCad would print.
+    /// </summary>
+    internal static double SnapMm(double mm)
     {
-        var mm = c.ToMm();
-        // Try progressively more decimal places; pick the simplest within tolerance
         for (int decimals = 0; decimals <= MmDecimalPlaces; decimals++)
         {
             var rounded = Math.Round(mm, decimals);
@@ -54,30 +50,16 @@ internal static class WriterHelper
     }
 
     /// <summary>
-    /// Formats a rounded mm value as a string with controlled decimal places.
-    /// This avoids IEEE 754 representation artifacts like 0.000998 becoming 0.00099799999999999997.
-    /// </summary>
-    internal static string FormatMm(double roundedMm)
-    {
-        return roundedMm.ToString(MmFormat, System.Globalization.CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>
     /// Adds a Coord value as a properly formatted mm number to the builder.
     /// </summary>
     internal static SExpressionBuilder AddMm(this SExpressionBuilder builder, Coord c)
-    {
-        var rounded = RoundMm(c.ToMm());
-        return builder.AddFormattedValue(rounded, FormatMm(rounded));
-    }
+        => builder.AddValue(SnapMm(c.ToMm()));
 
     /// <summary>
-    /// Adds a pre-rounded mm value as a properly formatted number to the builder.
+    /// Adds a millimetre value (already in mm) to the builder, snapped to its clean representation.
     /// </summary>
-    internal static SExpressionBuilder AddMm(this SExpressionBuilder builder, double roundedMm)
-    {
-        return builder.AddFormattedValue(roundedMm, FormatMm(roundedMm));
-    }
+    internal static SExpressionBuilder AddMm(this SExpressionBuilder builder, double mm)
+        => builder.AddValue(SnapMm(mm));
 
     /// <summary>
     /// Builds an <c>(at X Y ANGLE)</c> node, always including the angle value.
