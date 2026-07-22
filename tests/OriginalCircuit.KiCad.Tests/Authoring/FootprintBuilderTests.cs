@@ -50,6 +50,18 @@ public class FootprintBuilderTests
     }
 
     [Fact]
+    public void FootprintLibrary_AddFootprint_BuildsAndAdds()
+    {
+        var lib = new KiCadFootprintLibrary();
+        lib.AddFootprint("R_0805", f => f.AddPad(p => p.Designator("1").At(-0.9, 0).Size(1, 1.4).Smd()))
+           .AddFootprint("C_0603", f => f.AddPad(p => p.Designator("1").At(-0.8, 0).Size(0.9, 0.95).Smd()));
+
+        lib.Count.Should().Be(2);
+        lib.Contains("R_0805").Should().BeTrue();
+        lib["C_0603"]!.Pads.Should().HaveCount(1);
+    }
+
+    [Fact]
     public async Task Builder_RoundTripsThroughWriterAndReader()
     {
         KiCadPcbComponent fp = KiCadPcbComponent.Create("C_0603_1608Metric")

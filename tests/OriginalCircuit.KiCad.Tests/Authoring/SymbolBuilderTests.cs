@@ -52,6 +52,18 @@ public class SymbolBuilderTests
     }
 
     [Fact]
+    public void SymLib_AddSymbol_BuildsAndAdds()
+    {
+        var lib = new KiCadSymLib();
+        lib.AddSymbol("R", s => s.WithReference("R").AddPin(p => p.WithNumber("1")))
+           .AddSymbol("C", s => s.WithReference("C").AddPin(p => p.WithNumber("1")));
+
+        lib.Count.Should().Be(2);
+        lib.Contains("R").Should().BeTrue();
+        lib["C"]!.Parameters.Single(p => p.Name == "Reference").Value.Should().Be("C");
+    }
+
+    [Fact]
     public void PowerSymbol_SetsFlagAndValue()
     {
         KiCadSchComponent gnd = KiCadSchComponent.Create("GND")

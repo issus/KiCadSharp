@@ -89,6 +89,21 @@ public sealed class KiCadSymLib : ISchLibrary
         _components.Add(component);
     }
 
+    /// <summary>
+    /// Fluently authors a symbol and adds it to the library.
+    /// </summary>
+    /// <param name="name">The symbol name.</param>
+    /// <param name="configure">Configures the symbol via its builder.</param>
+    /// <returns>This library, for chaining.</returns>
+    public KiCadSymLib AddSymbol(string name, Action<Authoring.KiCadSymbolBuilder> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var builder = KiCadSchComponent.Create(name);
+        configure(builder);
+        _components.Add(builder.Build());
+        return this;
+    }
+
     /// <inheritdoc />
     public async ValueTask SaveAsync(string path, SaveOptions? options = null, CancellationToken ct = default)
     {

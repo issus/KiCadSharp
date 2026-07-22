@@ -86,6 +86,21 @@ public sealed class KiCadFootprintLibrary : IPcbLibrary
     }
 
     /// <summary>
+    /// Fluently authors a footprint and adds it to the library.
+    /// </summary>
+    /// <param name="name">The footprint name.</param>
+    /// <param name="configure">Configures the footprint via its builder.</param>
+    /// <returns>This library, for chaining.</returns>
+    public KiCadFootprintLibrary AddFootprint(string name, Action<Authoring.KiCadFootprintBuilder> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        var builder = KiCadPcbComponent.Create(name);
+        configure(builder);
+        _components.Add(builder.Build());
+        return this;
+    }
+
+    /// <summary>
     /// Loads all <c>*.kicad_mod</c> footprints from a <c>.pretty</c> directory.
     /// </summary>
     /// <param name="directory">Path to the <c>.pretty</c> directory.</param>
