@@ -55,6 +55,23 @@ public class SchematicNetlistTests
     }
 
     [Fact]
+    public async Task Export_ProducesEeschemaNetlistFile()
+    {
+        var sch = await SchReader.ReadAsync(Path.Combine(Dir, "KiCadDemo_Ecc83/ecc83-pp.kicad_sch"));
+        var net = KiCadNetlistExporter.Export(sch, "ecc83-pp.kicad_sch");
+
+        net.Should().StartWith("(export");
+        net.Should().Contain("(version \"E\")");
+        net.Should().Contain("(components");
+        net.Should().Contain("(nets");
+        net.Should().Contain("(name \"GND\")");
+        net.Should().Contain("(ref \"R1\")");
+        // Re-parses as valid S-expression.
+        var tree = OriginalCircuit.KiCad.SExpression.SExpressionReader.Read(net);
+        tree.Token.Should().Be("export");
+    }
+
+    [Fact]
     public void TransformPin_ExactForNinetyDegreeRotations()
     {
         // A pin at (2.54, 0) in lib space, placed at origin, rotated in 90° steps + mirrored,
