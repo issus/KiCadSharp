@@ -32,6 +32,16 @@ public sealed class KiCadSchComponent : ISchComponent
     /// <inheritdoc />
     public string Name { get; set; } = "";
 
+    /// <summary>
+    /// Begins fluently authoring a new schematic symbol with the given name. Chain the
+    /// <c>With*</c>/<c>Add*</c> calls and finish with <see cref="Authoring.KiCadSymbolBuilder.Build"/>
+    /// (or assign the builder directly — it converts implicitly). The builder hides KiCad's
+    /// unit/body-style sub-symbol naming.
+    /// </summary>
+    /// <param name="name">The symbol name.</param>
+    /// <returns>A fluent symbol builder.</returns>
+    public static Authoring.KiCadSymbolBuilder Create(string name) => new(name);
+
     /// <inheritdoc />
     public string? Description { get; set; }
 
