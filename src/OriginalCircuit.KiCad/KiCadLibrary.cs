@@ -48,6 +48,11 @@ public static class KiCadLibrary
 
         var extension = Path.GetExtension(path).ToLowerInvariant();
 
+        // Library tables are extension-less files with fixed names.
+        var fileName = Path.GetFileName(path);
+        if (fileName is "sym-lib-table" or "fp-lib-table")
+            return await OpenLibraryTableAsync(path, cancellationToken).ConfigureAwait(false);
+
         // A footprint library is a .pretty directory; also accept any existing directory.
         if (extension == ".pretty" || (extension.Length == 0 && Directory.Exists(path)))
             return await OpenFootprintLibAsync(path, cancellationToken).ConfigureAwait(false);
@@ -114,6 +119,10 @@ public static class KiCadLibrary
     /// <summary>Opens a footprint library from a <c>.pretty</c> directory.</summary>
     public static async ValueTask<IPcbLibrary> OpenFootprintLibAsync(string directory, CancellationToken cancellationToken = default)
         => await KiCadFootprintLibrary.LoadAsync(directory, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Opens a KiCad library table (<c>sym-lib-table</c> / <c>fp-lib-table</c>).</summary>
+    public static async ValueTask<Models.KiCadLibraryTable> OpenLibraryTableAsync(string path, CancellationToken cancellationToken = default)
+        => await LibraryTableReader.ReadAsync(path, cancellationToken).ConfigureAwait(false);
 
     // ── Create factories ──────────────────────────────────────────────────────
 
